@@ -27,6 +27,9 @@
     files: null,        // the Files tab's list; null = needs (re)loading
     filesLoading: false,
     fileKind: '',
+    // List order: by stage, or "Recent updates" (latest first, by day), by me or by anyone.
+    order: store.get(KEY + ':order') === 'recent' ? 'recent' : 'stage',
+    who: store.get(KEY + ':who') === 'any' ? 'any' : 'me',
   };
   if (!['board', 'list', 'files'].includes(state.view)) state.view = 'board';
   const members = new Map(boot.members.map(m => [m.id, m]));
@@ -177,11 +180,11 @@
 
   // ---------- filters ----------
   const $ = id => document.getElementById(id);
-  function visibleTasks() {
+  function visibleTasks({ withSubtasks = false } = {}) {
     const f = state.filters;
     const q = f.q.trim().toLowerCase();
     return state.tasks.filter(t => {
-      if (!f.subtasks && t.parent_id && taskById(t.parent_id)) return false;
+      if (!withSubtasks && !f.subtasks && t.parent_id && taskById(t.parent_id)) return false;
       if (q && !t.title.toLowerCase().includes(q)) return false;
       if (f.assignees.length) {
         const hit = f.assignees.some(a => a === 0 ? t.assignees.length === 0 : t.assignees.includes(a));
@@ -225,14 +228,30 @@
       state.fileKind = b.dataset.kind;
       render();
     }));
+    document.querySelectorAll('[data-order]').forEach(b => b.addEventListener('click', () => setOrder(b.dataset.order)));
+    document.querySelectorAll('[data-who]').forEach(b => b.addEventListener('click', () => {
+      state.who = b.dataset.who;
+      store.set(KEY + ':who', state.who);
+      render();
+    }));
     document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
       state.view = b.dataset.view;
       store.set(KEY + ':view', state.view);
       render();
     }));
   }
+  function setOrder(order) {
+    state.order = order;
+    store.set(KEY + ':order', order);
+    render();
+  }
   function syncToolbar() {
     document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('is-active', b.dataset.view === state.view));
+    $('list-mode').hidden = state.view !== 'list';
+    $('recent-who').hidden = state.order !== 'recent';
+    $('f-subtasks').closest('label').hidden = state.view === 'list' && state.order === 'recent'; // subtasks always show there
+    document.querySelectorAll('[data-order]').forEach(b => { const on = b.dataset.order === state.order; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on)); });
+    document.querySelectorAll('[data-who]').forEach(b => { const on = b.dataset.who === state.who; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on)); });
     const files = state.view === 'files';
     $('task-filters').hidden = files;
     $('file-filters').hidden = !files;
@@ -714,7 +733,74 @@
     });
   }
 
+  // ---------- LIST: recent updates ----------
+  const UPDATE_WORDS = {
+    comment: 'commented', file: 'added a file',
+    created: 'created it', status: 'changed the stage', title: 'renamed it', description: 'edited the description',
+    assignee_added: 'changed assignees', assignee_removed: 'changed assignees', priority: 'set the priority',
+    start_date: 'changed the start date', due_date: 'changed the due date', field: 'updated a field',
+    subtask_added: 'added a subtask', subtask_removed: 'removed a subtask', parent_set: 'made it a subtask', parent_removed: 'made it a main task',
+    moved_project: 'moved it here', file_removed: 'removed a file', file_name: 'renamed a file', mentioned: 'mentioned someone',
+    from_notes: 'created it from notes', doc_linked: 'connected a doc', doc_unlinked: 'disconnected a doc', restored: 'restored it', imported: 'imported it',
+  };
+  const updateWords = u => UPDATE_WORDS[u.kind === 'change' ? u.action : u.kind] || 'updated it';
+  const updOf = t => state.who === 'me' ? t.my_update : t.updated;
+  const pad2 = n => String(n).padStart(2, '0');
+  const clock = at => { const d = new Date(at.replace(' ', 'T')); const hh = d.getHours(); return `${hh % 12 || 12}:${pad2(d.getMinutes())} ${hh < 12 ? 'am' : 'pm'}`; };
+  function dayLabel(day) {
+    const diff = Math.round((Date.parse(today) - Date.parse(day)) / 86400000);
+    const long = new Date(day + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+    return diff === 0 ? ['Today', long] : diff === 1 ? ['Yesterday', long] : [long, diff < 7 ? `${diff} days ago` : ''];
+  }
+
+  function renderRecent() {
+    const all = visibleTasks({ withSubtasks: true }); // a subtask you updated shows too, under its parent's name
+    const tasks = all.filter(updOf).sort((a, b) => updOf(b).at.localeCompare(updOf(a).at) || b.id - a.id);
+    const cols = [['title', 'Name'], ['assignees', 'Assignees'], ['priority', 'Priority'], ['start_date', 'Start'], ['due_date', 'Due'], ['upd', 'Last update'], ...FIELDS.map(f => ['f:' + f.id, f.name]), ['status_id', 'Status']];
+    const wrap = h('div', { class: 'list is-recent', style: `--cols: minmax(260px, 1fr) 120px 110px 130px 130px 210px${FIELDS.map(() => ' 150px').join('')} 140px; --list-min: ${1020 + FIELDS.length * 158}px` });
+    const hidden = all.length - tasks.length;
+    wrap.append(h('p', { class: 'recent-note muted small' },
+      tasks.length ? (state.who === 'me'
+        ? `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} you commented on, added files to or changed, latest first.`
+        : `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}, latest update first.`) : null,
+      hidden && state.who === 'me' && tasks.length ? ` ${hidden} you haven’t touched ${hidden === 1 ? 'is' : 'are'} hidden.` : null));
+    if (!tasks.length) {
+      wrap.append(h('div', { class: 'card empty-state' },
+        h('h2', {}, state.who === 'me' ? 'Nothing updated by you yet' : 'No updates yet'),
+        h('p', { class: 'muted' }, state.who === 'me'
+          ? 'Tasks you comment on, add files to or change show up here, newest first, so you can see what you worked on yesterday.'
+          : 'Updates on tasks in this project show up here, newest first.'),
+        filtersActive() ? h('p', { class: 'muted small' }, 'Filters are on: clear them to see more.') : null,
+        state.who === 'me' ? h('button', { type: 'button', class: 'btn', onclick: () => { state.who = 'any'; store.set(KEY + ':who', 'any'); render(); } }, 'See updates by anyone') : null));
+      return wrap;
+    }
+    wrap.append(h('div', { class: 'list-row list-head' }, cols.map(([, label]) => h('span', { class: 'th' }, label))));
+    let group = null, day = null;
+    tasks.forEach(t => {
+      const d = updOf(t).at.slice(0, 10);
+      if (d !== day) {
+        day = d;
+        const [main, sub] = dayLabel(d);
+        group = h('section', { class: 'list-group recent-group' },
+          h('div', { class: 'group-head recent-day' }, h('strong', {}, main), sub ? h('span', { class: 'muted small' }, sub) : null, h('span', { class: 'count' }, '0')));
+        wrap.append(group);
+      }
+      group.append(listRow(t, { update: updOf(t) }));
+      const c = group.querySelector('.count'); c.textContent = +c.textContent + 1;
+    });
+    return wrap;
+  }
+
+  function updateCell(u) {
+    const mine = u.by === boot.me;
+    return h('div', { class: 'cell upd-cell', 'data-label': 'Last update', title: `${mine ? 'You' : members.get(u.by)?.name || 'Someone'} ${updateWords(u)}${u.kind === 'file' && u.action ? `: ${u.action}` : ''} · ${fmtDate(u.at.slice(0, 10))}, ${clock(u.at)}` },
+      mine ? null : avatar(u.by, 'sm'),
+      h('span', { class: 'upd-text' }, h('strong', {}, mine ? 'You' : (members.get(u.by)?.name || 'Someone').split(' ')[0]), ' ', updateWords(u)),
+      h('span', { class: 'upd-time muted' }, clock(u.at)));
+  }
+
   function renderList() {
+    if (state.order === 'recent') return renderRecent();
     const tasks = visibleTasks();
     const cols = [...COLS.slice(0, 6), ...FIELDS.map(f => ['f:' + f.id, f.name]), COLS[6]];
     const wrap = h('div', { class: 'list', style: `--cols: minmax(260px, 1fr) 120px 110px 130px 130px 90px${FIELDS.map(() => ' 150px').join('')} 140px; --list-min: ${900 + FIELDS.length * 158}px` });
@@ -752,7 +838,7 @@
     return wrap;
   }
 
-  function listRow(t) {
+  function listRow(t, { update = null } = {}) {
     const parent = t.parent_id ? taskById(t.parent_id) : null;
     const save = async patch => {
       try {
@@ -789,7 +875,7 @@
       h('div', { class: 'cell', 'data-label': 'Priority' }, prioSel),
       h('div', { class: 'cell', 'data-label': 'Start' }, dateInput('start_date')),
       h('div', { class: 'cell', 'data-label': 'Due' }, dateInput('due_date')),
-      h('div', { class: 'cell muted small', 'data-label': 'Created' }, fmtDate(t.created_at)),
+      update ? updateCell(update) : h('div', { class: 'cell muted small', 'data-label': 'Created' }, fmtDate(t.created_at)),
       FIELDS.map(f => {
         const v = fieldVal(t, f);
         return h('div', { class: 'cell small field-cell', 'data-label': f.name },
@@ -1018,6 +1104,13 @@
       return;
     }
     if (k === 'n' && !e.shiftKey) { e.preventDefault(); newTask(); }
+    else if (k === 'u' && !e.shiftKey) {
+      // Recent updates: what you (or anyone) touched lately, newest first. Opens the list if needed.
+      e.preventDefault();
+      const goRecent = state.view !== 'list' || state.order !== 'recent';
+      state.view = 'list'; store.set(KEY + ':view', 'list');
+      setOrder(goRecent ? 'recent' : 'stage');
+    }
     else if (['b', 'l', 'f'].includes(k) && !e.shiftKey) {
       e.preventDefault();
       state.view = { b: 'board', l: 'list', f: 'files' }[k];

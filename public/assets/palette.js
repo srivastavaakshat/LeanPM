@@ -211,7 +211,7 @@
     ]],
     ['On a board', [
       [['N'], 'New task in the first stage'],
-      [['B'], 'Board view'], [['L'], 'List view'], [['F'], 'Files'],
+      [['B'], 'Board view'], [['L'], 'List view'], [['F'], 'Files'], [['U'], 'List: switch between By stage and Recent updates'],
       [['←', '→', '↑', '↓'], 'Move between cards'],
       [['↵'], 'Open the card'],
       [['⇧', '←'], 'Move the card to the previous stage'],

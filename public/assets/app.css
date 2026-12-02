@@ -551,6 +551,17 @@ select.pill-select { padding-right: 24px; }
 .assignee-btn:hover:not(:disabled) { background: var(--line-2); }
 .assignee-btn:disabled { cursor: default; }
 .list-add { padding: 2px 0; }
+.list-mode { display: inline-flex; align-items: center; gap: 6px; }
+.seg { display: inline-flex; background: var(--line-2); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: transparent; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 550; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.seg button.is-active { background: var(--accent); color: var(--lime); }
+.seg-sub button.is-active { background: var(--panel); color: var(--accent); box-shadow: var(--shadow); }
+.recent-note { margin: 0 0 4px; }
+.recent-day { cursor: default; align-items: baseline; gap: 10px; padding-top: 4px; }
+.recent-day strong { font-size: 14px; }
+.upd-cell { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; }
+.upd-cell .upd-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.upd-cell .upd-time { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
 .list-add .add-btn:hover { background: var(--line-2); }
 
 /* files tab */

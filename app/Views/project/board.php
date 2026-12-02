@@ -46,6 +46,16 @@ $base = '/o/' . $org['slug'] . '/p/' . $project['id'];
       <button type="button" class="pill-select" data-kind="design">Design files</button>
       <button type="button" class="pill-select" data-kind="other">Other</button>
     </div>
+    <div class="list-mode" id="list-mode" hidden>
+      <div class="seg" role="radiogroup" aria-label="Order the list">
+        <button type="button" data-order="stage" role="radio" title="Grouped by stage">By stage</button>
+        <button type="button" data-order="recent" role="radio" title="Latest update first, grouped by day (U)">Recent updates</button>
+      </div>
+      <div class="seg seg-sub" id="recent-who" role="radiogroup" aria-label="Whose updates" hidden>
+        <button type="button" data-who="me" role="radio" title="Tasks you commented on, added files to or changed">By me</button>
+        <button type="button" data-who="any" role="radio" title="Tasks anyone updated">By anyone</button>
+      </div>
+    </div>
     <div class="task-filters" id="task-filters">
     <div class="filter" id="f-assignee"></div>
     <select id="f-priority" class="pill-select" aria-label="Priority">

@@ -133,12 +133,51 @@ final class Tasks
         ) as $s) {
             $subs[(int) $s['parent_id']] = [(int) $s['total'], (int) $s['done']];
         }
-        return array_map(function ($r) use ($assignees, $comments, $files, $subs, $fieldValues) {
+        $updates = self::lastUpdates($ids);
+        return array_map(function ($r) use ($assignees, $comments, $files, $subs, $fieldValues, $updates) {
             $id = (int) $r['id'];
             $r['assignee_ids'] = $assignees[$id] ?? [];
             $r['field_values'] = $fieldValues[$id] ?? [];
-            return self::serialize($r, $subs[$id] ?? [0, 0], (int) ($comments[$id] ?? 0), (int) ($files[$id] ?? 0));
+            return self::serialize($r, $subs[$id] ?? [0, 0], (int) ($comments[$id] ?? 0), (int) ($files[$id] ?? 0))
+                + ['updated' => $updates[$id]['any'] ?? null, 'my_update' => $updates[$id]['me'] ?? null];
         }, $rows);
+    }
+
+    /**
+     * The latest thing that happened on each task (a comment, a file, or a change in its history),
+     * overall and by the current member: [task id => ['any' => [at, by, kind, action], 'me' => …]].
+     * Creating a task counts too. Used by the list's "Recent updates" view.
+     */
+    public static function lastUpdates(array $ids): array
+    {
+        if (!$ids) {
+            return [];
+        }
+        $in = DB::placeholders($ids);
+        $latest = fn (string $table, string $kind, string $action) => DB::all(
+            "SELECT x.task_id, x.user_id, x.created_at, $action AS action, '$kind' AS kind FROM $table x
+             JOIN (SELECT MAX(id) AS mid FROM $table WHERE task_id IN ($in) AND user_id IS NOT NULL GROUP BY task_id, user_id) m ON m.mid = x.id",
+            $ids
+        );
+        // Files and comments have their own kind; their activity rows (file_added) are left to them.
+        $rows = [
+            ...$latest('comments', 'comment', "''"),
+            ...$latest('attachments', 'file', 'x.file_name'),
+            ...array_filter($latest('activity', 'change', 'x.action'), fn ($r) => !in_array($r['action'], ['file_added'], true)),
+        ];
+        $me = Auth::id();
+        $out = [];
+        foreach ($rows as $r) {
+            $id = (int) $r['task_id'];
+            $u = ['at' => $r['created_at'], 'by' => (int) $r['user_id'], 'kind' => $r['kind'], 'action' => $r['action'] !== '' ? $r['action'] : null];
+            if (!isset($out[$id]['any']) || $u['at'] > $out[$id]['any']['at']) {
+                $out[$id]['any'] = $u;
+            }
+            if ($u['by'] === $me && (!isset($out[$id]['me']) || $u['at'] > $out[$id]['me']['at'])) {
+                $out[$id]['me'] = $u;
+            }
+        }
+        return $out;
     }
 
     public static function serialize(array $r, array $subs = [0, 0], int $comments = 0, int $files = 0): array

@@ -140,6 +140,9 @@ A permission change takes effect on the member's next page load. The member's pr
 - Sort by any column. Uses the same filters as the board.
 - Edit fields directly in the row (status, assignee, priority, dates).
 - A **Board | List** toggle switches views and remembers the last one used per project.
+- **List → Recent updates** (next to *By stage* in list view, or press **U**): tasks ordered by their latest update, newest first, grouped by day (Today, Yesterday, then dates). It answers "what did I work on yesterday?".
+  - **By me** (default): only tasks where you commented, added a file or changed something (stage, dates, assignees, description, subtasks…), ordered by *your* latest update. **By anyone**: everyone's latest update.
+  - A *Last update* column says who did what and when, e.g. "You commented · 2:39 pm". Subtasks you updated show under their parent's name. The usual filters still apply, and the choice is remembered per project.
 
 ### 5.5a Files tab
 - A third tab next to **Board | List** shows every file shared in the project, on tasks, subtasks, and comments, newest first.
