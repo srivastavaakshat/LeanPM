@@ -97,12 +97,13 @@ When adding or editing a member, the admin first picks a **starting preset** and
 | Manage members | Add or deactivate members and set permissions. A member can never grant permissions they don't have themselves. |
 | Use meeting notes | Keep meeting notes docs and see shared ones |
 | Organization settings | Name and logo |
+| Manage storage | The Storage page: every file, page and site folder with its task; bulk delete old ones; clean up unused files on disk. Admin only by default; existing custom members fall back to their preset. |
 
 **Presets** (they only fill in the checkboxes as a starting point)
 | Preset | What it turns on |
 |---|---|
 | Admin | Everything |
-| Lead | Everything except Manage members and Organization settings |
+| Lead | Everything except Manage members, Organization settings and Manage storage |
 | Designer | Create tasks; edit, move, assign, and set dates on own tasks; comment; upload; export own tasks |
 | Viewer | View and comment only |
 
@@ -218,17 +219,28 @@ A permission change takes effect on the member's next page load. The member's pr
 - Read state: opening a task anywhere marks its notifications read. U toggles read/unread on a row; **Mark all as read** (Shift+R).
 
 ### 5.9 Attachments
-- **HTML pages and zipped HTML sites.** Attach a page (.html, .htm) or a **.zip of a whole site** (a page plus its pictures, videos, CSS and scripts, e.g. an exported prototype). A zip that contains an .html page is unpacked on upload and opens as a site, starting at `index.html` (else the first page found); a zip of a single folder opens that folder. Other zips stay ordinary downloads.
-  - Clicking one opens a viewer: a LeanPM bar (name, task, who added it, Reload, **Full page ↗**, **Share link**, Download) above the page in a sandboxed frame. Videos stream with seeking (byte ranges).
-  - A single .html can also load pictures or videos uploaded to the same task, if the page names them (e.g. `<img src="photo.jpg">` and photo.jpg is on the task). A page with many files is easiest as a zip.
-  - **Share link:** *Create link and copy* makes a public link (`/h/{random key}/`) that anyone can open without signing in. It shows the page alone, no LeanPM bar, with its pictures and videos. *Turn off link* stops it at once; sharing again makes a new link. Who can share: whoever added the file, or anyone who can edit the task. Creating and turning off a link are recorded in the task's history.
-  - Security: pages and their files are served with a CSP sandbox and no allow-same-origin, both in the viewer and on share links, so a page's scripts run with an origin of its own: they can't read LeanPM's cookies, storage or pages, or call the API as the user. Unpacking checks every path (nothing outside the site's folder; at most 2,000 files and 500 MB unpacked), and nothing is ever run on the server. Share links send no referrer and aren't indexed.
+- **HTML pages and site folders.** Attach a single page (.html, .htm), or a whole site: a page plus its pictures, videos, CSS and scripts (a Claude artifact, an exported prototype…).
+  - **Uploading a .zip asks** "Website / Claude artifact" (unpack it into a site folder and open its page) or "Just a zip file" (kept as one file, e.g. a batch of photos). Only the first is unpacked; the zip itself is then dropped so nothing is stored twice. A zip of a single folder opens that folder.
+  - **Upload folder** (task panel, quick view): pick or drop a folder from the computer; it becomes a site folder on the task, no zip needed.
+  - **Which page opens:** `index.html`, else the shallowest page. With several pages the viewer has a *Start page* picker; people who can change the site save it for everyone, others just browse.
+  - **Sync folder** (viewer bar), like an FTP client: pick or drop the folder again. The browser fingerprints each file (SHA-256) and compares with the server: *new*, *changed*, *unchanged (skipped)*, *only on the server*. Choose **Only new and changed files** (default) or **Upload all files again**, and optionally **delete files on the server that aren't in this folder**. Everything goes into the same site folder (never a new one), in batches with a progress bar. Dotfiles, `__MACOSX` and `node_modules` are skipped. Each sync is recorded on the task ("synced the folder X: 2 new, 1 changed").
+  - Who can sync or set the start page: whoever added the site, or anyone who can edit the task (with *Upload files*). Download gives a zip of the site's current files.
+  - The viewer: a LeanPM bar (name, task, who added it, Start page, Sync folder, Reload, **Full page ↗**, **Share link**, Download) above the page in a sandboxed frame. Videos stream with seeking (byte ranges); every file is revalidated, so a sync shows at once.
+  - A single .html can also load pictures or videos uploaded to the same task, if the page names them.
+  - **Share link:** *Create link and copy* makes a public link (`/h/{random key}/`) that anyone can open without signing in. It shows the page alone, no LeanPM bar, with its pictures and videos. *Turn off link* stops it at once; sharing again makes a new link. Who can share: whoever added the file, or anyone who can edit the task. Recorded in the task's history.
+  - Security: pages and their files are served with a CSP sandbox and no allow-same-origin, in the viewer and on share links, so a page's scripts run with an origin of its own: they can't read LeanPM's cookies, storage or pages, or call the API as the user. Every path is checked (nothing outside the site folder; at most 2,000 files and 500 MB per site, each file up to the upload limit), and nothing is ever run on the server (a .php in a site downloads as a file). Share links send no referrer and aren't indexed.
 - Upload files to a task or to a comment by drag-and-drop or the file picker. Drop files anywhere on the left of a task to add them to its Files; drop them on the activity side to post them as a comment straight away (with anything already typed). The area lights up and says what will happen. The quick view works the same way, and a file dropped anywhere else never makes the browser leave the page.
 - Files are stored on the Hostinger server, not a third-party service.
 - Image previews; other files show as a download link.
 - Size limit per file can be configured (default 25 MB).
 - Files can only be downloaded by members of that organization.
 - Files that could run on the server (.php, .js, .exe, and similar) are refused as single files. Zip them first (inside a zipped site they are only ever served as files, never run).
+
+### 5.9a Storage
+- **Workspace → Storage** (permission *Manage storage*; Admin by default) lists every file, HTML page and site folder in the organization: type, name (opens it), **task and project** (links to the task; "In Trash" if the task is trashed), who added it, **uploaded** date and time, **last changed** (a site's last sync), size, and whether it has a public link.
+- Totals at the top: space used by task files (and which types take the most), what hasn't changed in 90+ days (with *Show them*), meeting-notes images, and **leftovers on disk**: files no task uses any more (e.g. from tasks deleted for good), with **Clean up**.
+- Filter by search (file or task), type (site folders, HTML pages, images, videos, zips, docs, design files), project, who added it, and age (older than 30 / 90 / 180 / 365 days, or added in the last 7). Sort by name, task, uploaded, last changed or size. Filters are remembered.
+- Tick rows (or all shown) and **Delete for good**: the files and site folders are removed from the server (share links stop working), the tasks stay, and each task's history says the file was removed. The confirmation says how much space it frees.
 
 ### 5.10 Activity log
 - Records task creation, status changes, assignee changes, date changes, priority changes, subtasks added or removed, and files added.

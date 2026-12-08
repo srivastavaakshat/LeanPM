@@ -18,12 +18,22 @@ final class FileController
         }
         $task = Access::task((int) $a['task_id'], withDeleted: true);
         $path = Uploads::path($a, (int) $task['org_id']);
-        if (!is_file($path)) {
-            abort(404, 'This file is missing on the server.');
-        }
         if (Uploads::isHtml($a) && !isset($_GET['download'])) {
             // Pages open in the viewer, which loads them (and their pictures and videos) from /h/{key}/.
             redirect('/files/' . (int) $a['id'] . '/view');
+        }
+        if (!empty($a['site_entry'])) {
+            // A site folder downloads as a zip of its current files.
+            $zip = Uploads::zipFolder($path . '.site');
+            if (!$zip) {
+                abort(404, 'This site’s folder is missing on the server.');
+            }
+            $name = preg_replace('/\.zip$/i', '', $a['file_name']) . '.zip';
+            register_shutdown_function(fn () => @unlink($zip));
+            self::send($zip, 'application/zip', 'attachment', $name, "default-src 'none'; sandbox");
+        }
+        if (!is_file($path)) {
+            abort(404, 'This file is missing on the server.');
         }
         // Images open in the browser; everything else downloads. Never sniffed, never run.
         $inline = Uploads::isImage($a['mime']) || $a['mime'] === 'application/pdf';
@@ -48,6 +58,8 @@ final class FileController
             'src' => url('/h/' . Uploads::viewToken($a) . '/'),
             'share' => SiteController::shareUrl($a['share_token']),
             'canShare' => SiteController::canShare($a, $task),
+            'canEdit' => !empty($a['site_entry']) && Access::can('upload') && SiteController::canShare($a, $task) && $task['deleted_at'] === null,
+            'pages' => !empty($a['site_entry']) ? Uploads::sitePages(Uploads::manifest(Uploads::siteDir($a, (int) $task['org_id']))) : [],
             'csrf' => csrf_token(),
             'taskUrl' => url('/o/' . Access::$org['slug'] . '/p/' . $task['project_id'], ['task' => (int) $task['id']]),
         ], null);

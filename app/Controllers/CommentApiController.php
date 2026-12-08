@@ -33,7 +33,7 @@ final class CommentApiController
             $cid = DB::insert('comments', ['task_id' => $t['id'], 'user_id' => Auth::id(), 'body' => $body, 'created_at' => now()]);
             foreach ($files as $f) {
                 try {
-                    Uploads::store($f, $t, $cid);
+                    Uploads::store($f, $t, $cid, Uploads::wantsUnpack($f));
                 } catch (\RuntimeException $e) {
                     $errors[] = $e->getMessage();
                 }
@@ -102,7 +102,7 @@ final class CommentApiController
         $errors = [];
         foreach ($files as $f) {
             try {
-                Uploads::store($f, $t);
+                Uploads::store($f, $t, null, Uploads::wantsUnpack($f));
             } catch (\RuntimeException $e) {
                 $errors[] = $e->getMessage();
             }

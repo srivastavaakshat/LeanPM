@@ -35,8 +35,19 @@ final class Uploads
         return $out;
     }
 
+    /** Did the person choose "website" for this zip? The form sends the chosen names as JSON in "unpack". */
+    public static function wantsUnpack(array $file): bool
+    {
+        $names = json_decode((string) ($_POST['unpack'] ?? '[]'), true);
+        return is_array($names) && in_array((string) $file['name'], array_map('strval', $names), true);
+    }
+
     /** Store one uploaded file for a task. Returns the attachment row, or throws with a readable message. */
-    public static function store(array $file, array $task, ?int $commentId = null): array
+    /**
+     * @param bool $unpack for a .zip: open it as a website (a Claude artifact, an exported prototype…) instead of
+     *                     keeping it as a file. The person uploading chooses; ordinary zips are never unpacked.
+     */
+    public static function store(array $file, array $task, ?int $commentId = null, bool $unpack = false): array
     {
         $max = (int) config('upload_max_mb', 25) * 1048576;
         if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
@@ -75,10 +86,18 @@ final class Uploads
             'created_at'  => now(),
         ];
         $row['id'] = DB::insert('attachments', $row);
-        // A zipped website (an .html page plus its pictures, videos, CSS…): unpack it so it opens as a site.
-        if ($ext === 'zip' && ($entry = self::unpackSite("$dir/$stored"))) {
-            DB::update('attachments', ['site_entry' => $entry], 'id = ?', [$row['id']]);
-            $row['site_entry'] = $entry;
+        // A website (a page plus its pictures, videos, CSS…): unpack it into a site folder, then drop the zip,
+        // so it isn't stored twice. Downloading the site zips the folder again.
+        if ($unpack && $ext === 'zip') {
+            $entry = self::unpackSite("$dir/$stored");
+            if ($entry === null) {
+                throw new \RuntimeException("{$name}: no web page (.html) inside, so it was kept as a zip file.");
+            }
+            @unlink("$dir/$stored");
+            $set = ['site_entry' => $entry, 'size' => self::folderSize("$dir/$stored.site")];
+            DB::update('attachments', $set, 'id = ?', [$row['id']]);
+            self::writeManifest("$dir/$stored.site", self::buildManifest("$dir/$stored.site"));
+            $row = $set + $row;
         }
         Activity::log((int) $task['id'], 'file_added', null, $name);
         return $row;
@@ -96,6 +115,9 @@ final class Uploads
             @unlink($path);
         }
         self::removeDir($path . '.site');
+        if (is_file($path . '.site.json')) {
+            @unlink($path . '.site.json');
+        }
         DB::query('DELETE FROM attachments WHERE id = ?', [$attachment['id']]);
     }
 
@@ -201,6 +223,97 @@ final class Uploads
             $item->isDir() && !$item->isLink() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
         }
         @rmdir($dir);
+    }
+
+    // ---------- site folders: list, fingerprints (for syncing), size, download ----------
+
+    public static function siteDir(array $attachment, int $orgId): string
+    {
+        return self::path($attachment, $orgId) . '.site';
+    }
+
+    /** Every file in a site folder: [relative path => [bytes, sha256]]. */
+    public static function buildManifest(string $dir): array
+    {
+        $out = [];
+        if (!is_dir($dir)) {
+            return $out;
+        }
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if ($f->isFile() && !$f->isLink()) {
+                $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($dir) + 1));
+                $out[$rel] = [$f->getSize(), hash_file('sha256', $f->getPathname())];
+            }
+        }
+        ksort($out);
+        return $out;
+    }
+
+    /** The saved fingerprints (made once if missing, e.g. a site unpacked before syncing existed). */
+    public static function manifest(string $dir): array
+    {
+        $saved = is_file($dir . '.json') ? json_decode((string) file_get_contents($dir . '.json'), true) : null;
+        if (is_array($saved)) {
+            return $saved;
+        }
+        $m = self::buildManifest($dir);
+        self::writeManifest($dir, $m);
+        return $m;
+    }
+
+    public static function writeManifest(string $dir, array $manifest): void
+    {
+        ksort($manifest);
+        @file_put_contents($dir . '.json', json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
+
+    public static function folderSize(string $dir): int
+    {
+        $n = 0;
+        if (is_dir($dir)) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {
+                $n += $f->isFile() ? $f->getSize() : 0;
+            }
+        }
+        return $n;
+    }
+
+    /** The pages in a site, shallowest first (index.html before sub/page.html). */
+    public static function sitePages(array $manifest): array
+    {
+        $pages = array_values(array_filter(array_keys($manifest), fn ($p) => preg_match('/\.html?$/i', $p)));
+        usort($pages, fn ($a, $b) => substr_count($a, '/') <=> substr_count($b, '/') ?: strcasecmp($a, $b));
+        return $pages;
+    }
+
+    /** Zip a site folder into a temporary file, for Download. */
+    public static function zipFolder(string $dir): ?string
+    {
+        if (!class_exists(\ZipArchive::class) || !is_dir($dir)) {
+            return null;
+        }
+        $tmp = tempnam(sys_get_temp_dir(), 'lpm');
+        $zip = new \ZipArchive();
+        if ($zip->open($tmp, \ZipArchive::OVERWRITE) !== true) {
+            return null;
+        }
+        foreach (array_keys(self::buildManifestPaths($dir)) as $rel) {
+            $zip->addFile($dir . '/' . $rel, $rel);
+        }
+        $zip->close();
+        return $tmp;
+    }
+
+    private static function buildManifestPaths(string $dir): array
+    {
+        $out = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {
+            if ($f->isFile() && !$f->isLink()) {
+                $out[str_replace('\\', '/', substr($f->getPathname(), strlen($dir) + 1))] = true;
+            }
+        }
+        return $out;
     }
 
     /** The random key in the viewer's URL for this page and its files (made on first use). */

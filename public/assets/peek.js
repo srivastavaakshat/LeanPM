@@ -352,7 +352,7 @@
   }
 
   function fileTile(f) {
-    const ext = (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase();
+    const ext = f.site ? 'SITE' : (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase();
     return h('div', { class: 'file' },
       h('a', { href: f.url, target: '_blank', rel: 'noopener', class: 'file-link' },
         f.image ? h('img', { src: f.url, alt: '', loading: 'lazy' }) : h('span', { class: 'file-ext' + (f.html ? ' is-html' : ''), title: f.html ? 'Opens in a sandboxed preview' : null }, ext),
@@ -364,7 +364,10 @@
   }
 
   async function upload(t, fileList, path = `/api/tasks/${t.id}/files`, extra = {}) {
+    const unpack = await window.LPMZipChoice?.(fileList) ?? [];
+    if (unpack === null) return null; // they cancelled the "website or zip?" question
     const fd = new FormData();
+    fd.append('unpack', JSON.stringify(unpack));
     Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
     for (const f of fileList) {
       if (f.size > (boot.maxUpload || 25) * 1048576) { toast(`${f.name} is over ${boot.maxUpload || 25} MB.`, 'error'); continue; }
@@ -385,6 +388,8 @@
       t.attachments.length ? h('div', { class: 'files' }, t.attachments.map(fileTile)) : null,
       t.can.upload ? h('button', { type: 'button', class: 'peek-drop-btn', onclick: () => input.click() }, svg(ICON.clip),
         t.attachments.length ? 'Add files' : `Drop files here or click to upload (up to ${boot.maxUpload || 25} MB each)`) : (t.attachments.length ? null : h('p', { class: 'muted small' }, 'No files.')),
+      t.can.upload && window.LPMSiteSync ? h('button', { type: 'button', class: 'peek-drop-btn peek-folder-btn', title: 'A website or Claude artifact folder: opens as a page, and you can sync changes into it later',
+        onclick: () => window.LPMSiteSync.open({ taskId: t.id, onDone: () => reload() }) }, svg('<path d="M3 6a1 1 0 011-1h4l2 2h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>'), 'Upload a folder (website)') : null,
       input);
     const sec = section('Files', zone);
     if (t.can.upload) window.LPMDrop?.(sec, 'Drop to add to Files', list => { toast('Uploading…'); upload(t, list); });

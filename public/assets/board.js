@@ -1299,7 +1299,11 @@
     t.attachments.forEach(f => files.append(fileTile(f)));
     const fileInput = h('input', { type: 'file', multiple: true, hidden: true });
     fileInput.addEventListener('change', () => uploadFiles(t.id, fileInput.files));
-    const uploadBtn = boot.can.upload ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => fileInput.click() }, svg(ICON.clip), ' Upload files') : null;
+    const uploadBtn = boot.can.upload ? h('div', { class: 'row-center gap-s' },
+      h('button', { type: 'button', class: 'btn btn-sm', onclick: () => fileInput.click() }, svg(ICON.clip), ' Upload files'),
+      h('button', { type: 'button', class: 'btn btn-sm', title: 'A website or Claude artifact folder: opens as a page, and you can sync changes into it later',
+        onclick: () => window.LPMSiteSync?.open({ taskId: t.id, onDone: async () => { const d = await api('GET', `/api/tasks/${t.id}`); state.detail = d.task; upsert(d.task); renderDrawer(); render(); } }) },
+        svg('<path d="M3 6a1 1 0 011-1h4l2 2h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>'), ' Upload folder')) : null;
 
     const left = h('div', { class: 'drawer-main' },
       h('div', { class: 'task-type' }, h('span', { class: 'status-dot', style: `--sc:${st?.color}` }), t.parent ? 'Subtask' : 'Task', h('span', { class: 'muted' }, ` #${t.id}`)),
@@ -1362,7 +1366,7 @@
   function fileTile(f) {
     return h('div', { class: 'file' },
       h('a', { href: f.url, target: '_blank', rel: 'noopener', class: 'file-link' },
-        f.image ? h('img', { src: f.url, alt: '', loading: 'lazy' }) : h('span', { class: 'file-ext' + (f.html ? ' is-html' : ''), title: f.html ? 'Opens in a sandboxed preview' : null }, (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()),
+        f.image ? h('img', { src: f.url, alt: '', loading: 'lazy' }) : h('span', { class: 'file-ext' + (f.html ? ' is-html' : ''), title: f.site ? 'A site folder: opens as a page' : f.html ? 'Opens in a sandboxed preview' : null }, f.site ? 'SITE' : (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase()),
         h('span', { class: 'file-name', title: f.html ? `${f.name} (click to open the page)` : f.name }, f.name),
         h('span', { class: 'muted small' }, f.size)),
       f.can_delete ? h('button', {
@@ -1373,7 +1377,10 @@
 
   async function uploadFiles(taskId, list) {
     if (!list || !list.length) return;
+    const unpack = await window.LPMZipChoice?.(list) ?? [];
+    if (unpack === null) return; // they cancelled the "website or zip?" question
     const fd = new FormData();
+    fd.append('unpack', JSON.stringify(unpack));
     for (const f of list) {
       if (f.size > boot.maxUpload * 1048576) { toast(`${f.name} is over ${boot.maxUpload} MB.`, 'error'); continue; }
       fd.append('files[]', f);
@@ -1430,8 +1437,11 @@
     const send = async (dropped = []) => {
       const list = [...fileInput.files, ...dropped];
       if (!ta.value.trim() && !list.length) return;
+      const unpack = await window.LPMZipChoice?.(list) ?? [];
+      if (unpack === null) return;
       const fd = new FormData();
       fd.append('body', ta.value);
+      fd.append('unpack', JSON.stringify(unpack));
       for (const f of list) {
         if (f.size > boot.maxUpload * 1048576) { toast(`${f.name} is over ${boot.maxUpload} MB.`, 'error'); return; }
         fd.append('files[]', f);

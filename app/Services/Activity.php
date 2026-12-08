@@ -50,6 +50,7 @@ final class Activity
             'file_added'       => "attached {$to}",
             'file_removed'     => "removed {$from}",
             'file_shared'      => "made a public link to {$to}",
+            'site_synced'      => "synced the folder {$from}: {$to}",
             'file_unshared'    => "turned off the public link to {$to}",
             'deleted'          => 'moved this task to Trash',
             'restored'         => 'restored this task from Trash',

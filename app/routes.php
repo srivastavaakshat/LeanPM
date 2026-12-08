@@ -44,6 +44,9 @@ $router->get('/o/{org}', [OrgController::class, 'show']);
 $router->get('/o/{org}/settings', [OrgController::class, 'settings']);
 $router->post('/o/{org}/settings', [OrgController::class, 'updateSettings']);
 $router->get('/o/{org}/trash', [OrgController::class, 'trash']);
+$router->get('/o/{org}/storage', [App\Controllers\StorageController::class, 'index']);
+$router->post('/api/o/{org}/storage/delete', [App\Controllers\StorageController::class, 'delete'], ['api']);
+$router->post('/api/o/{org}/storage/cleanup', [App\Controllers\StorageController::class, 'cleanup'], ['api']);
 $router->post('/o/{org}/trash/{task}/restore', [OrgController::class, 'restore']);
 
 // Projects, board and list
@@ -108,6 +111,12 @@ $router->get('/api/tasks/{task}/docs/available', [App\Controllers\NotesControlle
 $router->post('/api/tasks/{task}/docs/link', [App\Controllers\NotesController::class, 'linkToTask'], ['api']);
 $router->post('/api/tasks/{task}/docs/{doc}/unlink', [App\Controllers\NotesController::class, 'unlinkFromTask'], ['api']);
 $router->get('/api/o/{org}/search', [App\Controllers\SearchController::class, 'tasks'], ['api']);
+$router->post('/api/tasks/{task}/sites', [App\Controllers\SiteController::class, 'create'], ['api']);
+$router->get('/api/files/{file}/folder', [App\Controllers\SiteController::class, 'folder'], ['api']);
+$router->post('/api/files/{file}/folder/files', [App\Controllers\SiteController::class, 'syncFiles'], ['api']);
+$router->post('/api/files/{file}/folder/remove', [App\Controllers\SiteController::class, 'removeFiles'], ['api']);
+$router->post('/api/files/{file}/folder/finish', [App\Controllers\SiteController::class, 'finish'], ['api']);
+$router->post('/api/files/{file}/folder/entry', [App\Controllers\SiteController::class, 'entry'], ['api']);
 $router->post('/api/files/{file}/share', [App\Controllers\SiteController::class, 'share'], ['api']);
 $router->post('/api/files/{file}/unshare', [App\Controllers\SiteController::class, 'unshare'], ['api']);
 $router->post('/api/o/{org}/tasks/bulk', [TaskApiController::class, 'bulk'], ['api']);

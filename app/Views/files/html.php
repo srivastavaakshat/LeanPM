@@ -10,6 +10,8 @@ $isSite = !empty($file['site_entry']);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="csrf" content="<?= e($csrf) ?>">
+<meta name="lpm-base" content="<?= e(url('/')) ?>">
 <title><?= e($file['file_name']) ?> · LeanPM</title>
 <link rel="icon" href="<?= e(asset('favicon.svg')) ?>" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
@@ -22,7 +24,20 @@ $isSite = !empty($file['site_entry']);
       <strong title="<?= e($file['file_name']) ?>"><?= e($file['file_name']) ?></strong>
       <span>on <a href="<?= e($taskUrl) ?>"><?= e($task['title']) ?></a> · added by <?= e((string) $by) ?> · <?= e(human_size((int) $file['size'])) ?></span>
     </div>
+    <?php if (count($pages) > 1): ?>
+      <label class="hv-pages" title="<?= $canEdit ? 'The page this site opens on (saved for everyone)' : 'Pages in this site' ?>">
+        <span><?= $canEdit ? 'Start page' : 'Page' ?></span>
+        <select id="hv-page" data-save="<?= $canEdit ? '1' : '' ?>">
+          <?php foreach ($pages as $p): ?><option value="<?= e($p) ?>" <?= $p === $file['site_entry'] ? 'selected' : '' ?>><?= e($p) ?></option><?php endforeach; ?>
+        </select>
+      </label>
+    <?php endif; ?>
     <span class="hv-note" title="Scripts in this page run in a sandbox: it can't see LeanPM, your account or your other files.">Sandboxed preview</span>
+    <?php if ($canEdit): ?>
+      <button type="button" class="btn btn-sm" id="hv-sync" title="Upload a folder from your computer: only new and changed files go up, into this same site">
+        <svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 0110.2-4.2L16 7.5M16 4v3.5h-3.5M16 10a6 6 0 01-10.2 4.2L4 12.5M4 16v-3.5h3.5"/></svg> Sync folder
+      </button>
+    <?php endif; ?>
     <button type="button" class="btn btn-sm" id="hv-reload" title="Reload the page">Reload</button>
     <a class="btn btn-sm" href="<?= e($src) ?>" target="_blank" rel="noopener" title="Open the page on its own, without this bar">Full page ↗</a>
     <?php if ($canShare || $share): ?>
@@ -58,7 +73,14 @@ $isSite = !empty($file['site_entry']);
 (() => {
   const $ = id => document.getElementById(id);
   const frame = $('hv-frame');
-  $('hv-reload').addEventListener('click', () => { frame.src = <?= json_encode($src) ?>; });
+  $('hv-reload').addEventListener('click', () => { frame.src = <?= json_encode($src) ?> + '?' + Date.now(); });
+  $('hv-sync')?.addEventListener('click', () => window.LPMSiteSync.open({ fileId: <?= (int) $file['id'] ?> }));
+  const pageSel = $('hv-page');
+  pageSel?.addEventListener('change', async () => {
+    frame.src = <?= json_encode($src) ?> + pageSel.value.split('/').map(encodeURIComponent).join('/');
+    if (!pageSel.dataset.save) return;
+    await fetch(<?= json_encode(url('/api/files/' . (int) $file['id'] . '/folder/entry')) ?>, { method: 'POST', headers: { 'X-CSRF-Token': <?= json_encode($csrf) ?>, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ entry: pageSel.value }) });
+  });
   const btn = $('hv-share-btn');
   if (!btn) return;
   const pop = $('hv-share-pop');
@@ -97,5 +119,6 @@ $isSite = !empty($file['site_entry']);
   });
 })();
 </script>
+<script src="<?= e(asset('site-sync.js')) ?>"></script>
 </body>
 </html>

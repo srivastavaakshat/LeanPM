@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS attachments (
     site_entry VARCHAR(255) NULL,
     view_token CHAR(32) NULL,
     share_token CHAR(32) NULL,
+    updated_at DATETIME NULL,
     KEY attachments_task (task_id),
     KEY attachments_comment (comment_id),
     UNIQUE KEY attachments_view_token (view_token),

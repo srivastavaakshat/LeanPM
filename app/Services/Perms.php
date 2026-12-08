@@ -27,6 +27,7 @@ final class Perms
         'export'          => ['Export CSV reports', 'Workspace', 'scope', '“Own” = only tasks they’re assigned to'],
         'manage_members'  => ['Manage members', 'Workspace', 'bool', 'Add, deactivate and set permissions. They can’t grant more than they have.'],
         'org_settings'    => ['Organization settings', 'Workspace', 'bool', 'Name'],
+        'manage_storage'  => ['Manage storage', 'Workspace', 'bool', 'See every uploaded file, page and site folder with its task, and bulk delete old ones'],
     ];
 
     public const PRESETS = [
@@ -34,25 +35,25 @@ final class Perms
             'label' => 'Admin',
             'perms' => ['create_tasks' => true, 'edit_tasks' => 'all', 'move_tasks' => 'all', 'assign' => 'all', 'set_fields' => 'all', 'delete_tasks' => 'all',
                         'comment' => true, 'upload' => true, 'moderate' => true, 'meeting_notes' => true, 'manage_projects' => true, 'manage_statuses' => true,
-                        'export' => 'all', 'manage_members' => true, 'org_settings' => true],
+                        'export' => 'all', 'manage_members' => true, 'org_settings' => true, 'manage_storage' => true],
         ],
         'lead' => [
             'label' => 'Lead',
             'perms' => ['create_tasks' => true, 'edit_tasks' => 'all', 'move_tasks' => 'all', 'assign' => 'all', 'set_fields' => 'all', 'delete_tasks' => 'all',
                         'comment' => true, 'upload' => true, 'moderate' => true, 'meeting_notes' => true, 'manage_projects' => true, 'manage_statuses' => true,
-                        'export' => 'all', 'manage_members' => false, 'org_settings' => false],
+                        'export' => 'all', 'manage_members' => false, 'org_settings' => false, 'manage_storage' => false],
         ],
         'designer' => [
             'label' => 'Designer',
             'perms' => ['create_tasks' => true, 'edit_tasks' => 'own', 'move_tasks' => 'own', 'assign' => 'own', 'set_fields' => 'own', 'delete_tasks' => 'none',
                         'comment' => true, 'upload' => true, 'moderate' => false, 'meeting_notes' => true, 'manage_projects' => false, 'manage_statuses' => false,
-                        'export' => 'own', 'manage_members' => false, 'org_settings' => false],
+                        'export' => 'own', 'manage_members' => false, 'org_settings' => false, 'manage_storage' => false],
         ],
         'viewer' => [
             'label' => 'Viewer',
             'perms' => ['create_tasks' => false, 'edit_tasks' => 'none', 'move_tasks' => 'none', 'assign' => 'none', 'set_fields' => 'none', 'delete_tasks' => 'none',
                         'comment' => true, 'upload' => false, 'moderate' => false, 'meeting_notes' => false, 'manage_projects' => false, 'manage_statuses' => false,
-                        'export' => 'none', 'manage_members' => false, 'org_settings' => false],
+                        'export' => 'none', 'manage_members' => false, 'org_settings' => false, 'manage_storage' => false],
         ],
     ];
 

@@ -102,6 +102,12 @@ $active = fn (string $p) => $path === $p || str_starts_with($path, $p . '/') ? '
         <span class="label">Export reports</span>
       </a>
       <?php endif; ?>
+      <?php if (Access::can('manage_storage')): ?>
+      <a href="<?= e(url($base . '/storage')) ?>" class="side-link<?= $active($base . '/storage') ?>" data-tip="Storage: every file and site folder" aria-label="Storage">
+        <svg class="i" viewBox="0 0 20 20"><ellipse cx="10" cy="5.5" rx="6" ry="2.5"/><path d="M4 5.5v9c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-9M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5"/></svg>
+        <span class="label">Storage</span>
+      </a>
+      <?php endif; ?>
       <?php if (Access::level('delete_tasks') === 'all'): ?>
       <a href="<?= e(url($base . '/trash')) ?>" class="side-link<?= $active($base . '/trash') ?>" data-tip="Trash" aria-label="Trash">
         <svg class="i" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"/></svg>
@@ -165,6 +171,7 @@ $active = fn (string $p) => $path === $p || str_starts_with($path, $p . '/') ? '
 </dialog>
 <?php endif; ?>
 <script src="<?= e(asset('ui.js')) ?>"></script>
+<script src="<?= e(asset('site-sync.js')) ?>"></script>
 <script src="<?= e(asset('palette.js')) ?>"></script>
 </body>
 </html>
