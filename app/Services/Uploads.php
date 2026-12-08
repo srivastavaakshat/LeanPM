@@ -75,6 +75,11 @@ final class Uploads
             'created_at'  => now(),
         ];
         $row['id'] = DB::insert('attachments', $row);
+        // A zipped website (an .html page plus its pictures, videos, CSS…): unpack it so it opens as a site.
+        if ($ext === 'zip' && ($entry = self::unpackSite("$dir/$stored"))) {
+            DB::update('attachments', ['site_entry' => $entry], 'id = ?', [$row['id']]);
+            $row['site_entry'] = $entry;
+        }
         Activity::log((int) $task['id'], 'file_added', null, $name);
         return $row;
     }
@@ -90,13 +95,123 @@ final class Uploads
         if (is_file($path)) {
             @unlink($path);
         }
+        self::removeDir($path . '.site');
         DB::query('DELETE FROM attachments WHERE id = ?', [$attachment['id']]);
     }
 
-    /** An HTML page (by its name, whatever finfo made of it). */
+    /** An HTML page (by its name, whatever finfo made of it), or a zipped website that was unpacked. */
     public static function isHtml(array $attachment): bool
     {
-        return in_array(strtolower(pathinfo((string) $attachment['file_name'], PATHINFO_EXTENSION)), ['html', 'htm'], true);
+        return !empty($attachment['site_entry'])
+            || in_array(strtolower(pathinfo((string) $attachment['file_name'], PATHINFO_EXTENSION)), ['html', 'htm'], true);
+    }
+
+    // ---------- zipped websites ----------
+    private const SITE_MAX_FILES = 2000;
+    private const SITE_MAX_BYTES = 500 * 1048576;
+
+    /**
+     * Unpack a .zip into {zip}.site/ when it holds a web page. Returns the page to open (index.html,
+     * else the first .html), or null for an ordinary zip (then nothing is unpacked).
+     * Paths are checked one by one: nothing can land outside the folder, and nothing is ever run.
+     */
+    public static function unpackSite(string $zipPath): ?string
+    {
+        if (!class_exists(\ZipArchive::class)) {
+            return null;
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($zipPath) !== true) {
+            return null;
+        }
+        $names = [];
+        $total = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $st = $zip->statIndex($i);
+            $name = self::sitePath((string) ($st['name'] ?? ''));
+            if ($name === null || str_ends_with($st['name'], '/')) {
+                continue;
+            }
+            $total += (int) $st['size'];
+            $names[$i] = $name;
+        }
+        if (!$names || count($names) > self::SITE_MAX_FILES || $total > self::SITE_MAX_BYTES) {
+            $zip->close();
+            return null;
+        }
+        // Zipped as one folder ("My site/index.html …")? Open its contents as the site.
+        $tops = array_unique(array_map(fn ($n) => str_contains($n, '/') ? strstr($n, '/', true) : '', $names));
+        if (count($tops) === 1 && $tops[0] !== '') {
+            $names = array_map(fn ($n) => substr($n, strlen($tops[0]) + 1), $names);
+        }
+        $pages = array_values(array_filter($names, fn ($n) => preg_match('/\.html?$/i', $n)));
+        if (!$pages) {
+            $zip->close();
+            return null;
+        }
+        usort($pages, fn ($a, $b) => substr_count($a, '/') <=> substr_count($b, '/') ?: strlen($a) <=> strlen($b));
+        $entry = in_array('index.html', $names, true) ? 'index.html' : (in_array('index.htm', $names, true) ? 'index.htm' : $pages[0]);
+
+        $dir = $zipPath . '.site';
+        self::removeDir($dir);
+        foreach ($names as $i => $name) {
+            $target = $dir . '/' . $name;
+            if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0775, true) && !is_dir(dirname($target))) {
+                continue;
+            }
+            $in = $zip->getStream($zip->getNameIndex($i));
+            $out = $in ? fopen($target, 'wb') : false;
+            if ($in && $out) {
+                stream_copy_to_stream($in, $out, self::SITE_MAX_BYTES);
+            }
+            $in && fclose($in);
+            $out && fclose($out);
+        }
+        $zip->close();
+        return $entry;
+    }
+
+    /** A safe relative path inside a site, or null (parent folders, absolute paths, Mac junk). */
+    public static function sitePath(string $name): ?string
+    {
+        $name = str_replace('\\', '/', $name);
+        if ($name === '' || str_contains($name, "\0") || str_starts_with($name, '/') || preg_match('#^[a-z]:#i', $name)) {
+            return null;
+        }
+        $parts = [];
+        foreach (explode('/', $name) as $p) {
+            if ($p === '' || $p === '.') {
+                continue;
+            }
+            if ($p === '..' || $p === '__MACOSX' || $p === '.DS_Store' || str_starts_with($p, '._')) {
+                return null;
+            }
+            $parts[] = $p;
+        }
+        return $parts ? implode('/', $parts) : null;
+    }
+
+    public static function removeDir(string $dir): void
+    {
+        if (!is_dir($dir) || is_link($dir)) {
+            return;
+        }
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($it as $item) {
+            $item->isDir() && !$item->isLink() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+        }
+        @rmdir($dir);
+    }
+
+    /** The random key in the viewer's URL for this page and its files (made on first use). */
+    public static function viewToken(array $attachment): string
+    {
+        if (!empty($attachment['view_token'])) {
+            return $attachment['view_token'];
+        }
+        $token = bin2hex(random_bytes(16));
+        DB::update('attachments', ['view_token' => $token], 'id = ?', [$attachment['id']]);
+        return $token;
     }
 
     public static function isImage(string $mime): bool

@@ -218,13 +218,17 @@ A permission change takes effect on the member's next page load. The member's pr
 - Read state: opening a task anywhere marks its notifications read. U toggles read/unread on a row; **Mark all as read** (Shift+R).
 
 ### 5.9 Attachments
-- **HTML files** (.html, .htm) can be attached to tasks and comments like any file. Clicking one opens a viewer: a LeanPM bar (file name, task, who added it, Reload, Download) above the page in a sandboxed frame. The page's scripts run, but it gets an origin of its own: it can't read LeanPM's cookies, storage or pages, or call the API as the user. Opened directly, the file redirects to the viewer.
+- **HTML pages and zipped HTML sites.** Attach a page (.html, .htm) or a **.zip of a whole site** (a page plus its pictures, videos, CSS and scripts, e.g. an exported prototype). A zip that contains an .html page is unpacked on upload and opens as a site, starting at `index.html` (else the first page found); a zip of a single folder opens that folder. Other zips stay ordinary downloads.
+  - Clicking one opens a viewer: a LeanPM bar (name, task, who added it, Reload, **Full page ↗**, **Share link**, Download) above the page in a sandboxed frame. Videos stream with seeking (byte ranges).
+  - A single .html can also load pictures or videos uploaded to the same task, if the page names them (e.g. `<img src="photo.jpg">` and photo.jpg is on the task). A page with many files is easiest as a zip.
+  - **Share link:** *Create link and copy* makes a public link (`/h/{random key}/`) that anyone can open without signing in. It shows the page alone, no LeanPM bar, with its pictures and videos. *Turn off link* stops it at once; sharing again makes a new link. Who can share: whoever added the file, or anyone who can edit the task. Creating and turning off a link are recorded in the task's history.
+  - Security: pages and their files are served with a CSP sandbox and no allow-same-origin, both in the viewer and on share links, so a page's scripts run with an origin of its own: they can't read LeanPM's cookies, storage or pages, or call the API as the user. Unpacking checks every path (nothing outside the site's folder; at most 2,000 files and 500 MB unpacked), and nothing is ever run on the server. Share links send no referrer and aren't indexed.
 - Upload files to a task or to a comment by drag-and-drop or the file picker. Drop files anywhere on the left of a task to add them to its Files; drop them on the activity side to post them as a comment straight away (with anything already typed). The area lights up and says what will happen. The quick view works the same way, and a file dropped anywhere else never makes the browser leave the page.
 - Files are stored on the Hostinger server, not a third-party service.
 - Image previews; other files show as a download link.
 - Size limit per file can be configured (default 25 MB).
 - Files can only be downloaded by members of that organization.
-- Files that could run on the server or in a browser (.php, .html, .js, .exe, and similar) are refused. Zip them first.
+- Files that could run on the server (.php, .js, .exe, and similar) are refused as single files. Zip them first (inside a zipped site they are only ever served as files, never run).
 
 ### 5.10 Activity log
 - Records task creation, status changes, assignee changes, date changes, priority changes, subtasks added or removed, and files added.

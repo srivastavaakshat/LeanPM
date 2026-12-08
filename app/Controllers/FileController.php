@@ -22,17 +22,8 @@ final class FileController
             abort(404, 'This file is missing on the server.');
         }
         if (Uploads::isHtml($a) && !isset($_GET['download'])) {
-            // The page itself only loads inside the viewer's sandboxed frame; opened any other way,
-            // go to the viewer, so it never shows full-screen as if it were part of LeanPM.
-            $dest = $_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'iframe';
-            if (!isset($_GET['raw']) || $dest !== 'iframe') {
-                redirect('/files/' . (int) $a['id'] . '/view');
-            }
-            header('Vary: Sec-Fetch-Dest');
-            self::send($path, 'text/html', 'inline', $a['file_name'],
-                // A sandbox without allow-same-origin gives the page an origin of its own: its scripts
-                // run, but it can't read LeanPM's cookies, storage or pages, or act as the user.
-                'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads');
+            // Pages open in the viewer, which loads them (and their pictures and videos) from /h/{key}/.
+            redirect('/files/' . (int) $a['id'] . '/view');
         }
         // Images open in the browser; everything else downloads. Never sniffed, never run.
         $inline = Uploads::isImage($a['mime']) || $a['mime'] === 'application/pdf';
@@ -54,6 +45,10 @@ final class FileController
         $by = DB::value('SELECT name FROM users WHERE id = ?', [$a['user_id']]);
         return view('files/html', [
             'file' => $a, 'task' => $task, 'by' => $by,
+            'src' => url('/h/' . Uploads::viewToken($a) . '/'),
+            'share' => SiteController::shareUrl($a['share_token']),
+            'canShare' => SiteController::canShare($a, $task),
+            'csrf' => csrf_token(),
             'taskUrl' => url('/o/' . Access::$org['slug'] . '/p/' . $task['project_id'], ['task' => (int) $task['id']]),
         ], null);
     }

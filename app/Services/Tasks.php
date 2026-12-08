@@ -277,6 +277,8 @@ final class Tasks
             'size'       => human_size((int) $f['size']),
             'image'      => Uploads::isImage($f['mime']),
             'html'       => Uploads::isHtml($f),
+            'site'       => !empty($f['site_entry']),       // a zipped website, opened like a page
+            'shared'     => !empty($f['share_token']),      // has a public link
             // HTML opens in the sandboxed viewer; everything else opens or downloads directly.
             'url'        => url('/files/' . $f['id'] . (Uploads::isHtml($f) ? '/view' : '')),
             'user_id'    => (int) $f['user_id'],

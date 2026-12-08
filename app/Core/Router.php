@@ -5,13 +5,13 @@ namespace App\Core;
 
 /**
  * Minimal front-controller router.
- * Patterns: {name} matches one segment.
+ * Patterns: {name} matches one segment, {name*} the rest of the path (slashes included).
  *
  * Middleware:
  *  - 'guest'  starts the session and checks CSRF on POST (sign-in page)
  *  - 'auth'   session + CSRF + a signed-in user (who has set their own password)
  *  - 'api'    like 'auth', but answers with JSON errors instead of redirects
- * Every route is private; there are no public pages.
+ *  - 'public' no session at all: only HTML pages someone chose to share (SiteController), found by a random key
  */
 final class Router
 {
@@ -29,7 +29,7 @@ final class Router
 
     public function add(string $method, string $pattern, array $handler, array $middleware): void
     {
-        $regex = preg_replace_callback('#\{(\w+)\}#', fn ($m) => '(?P<' . $m[1] . '>[^/]+)', rtrim($pattern, '/') ?: '/');
+        $regex = preg_replace_callback('#\{(\w+)(\*?)\}#', fn ($m) => '(?P<' . $m[1] . '>' . ($m[2] ? '.+' : '[^/]+') . ')', rtrim($pattern, '/') ?: '/');
         $this->routes[] = [$method, '#^' . $regex . '$#', $handler, $middleware];
     }
 
@@ -69,6 +69,11 @@ final class Router
 
             if (in_array('api', $middleware, true)) {
                 $GLOBALS['__json'] = true;
+            }
+            if (in_array('public', $middleware, true)) {
+                [$class, $action] = $handler;
+                (new $class())->$action(...array_values($params));
+                return;
             }
             Session::start();
             header('Cache-Control: no-store');

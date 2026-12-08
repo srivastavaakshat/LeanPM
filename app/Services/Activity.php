@@ -49,6 +49,8 @@ final class Activity
             'field'            => $to === null ? "cleared {$from}" : "set {$from} to {$to}",
             'file_added'       => "attached {$to}",
             'file_removed'     => "removed {$from}",
+            'file_shared'      => "made a public link to {$to}",
+            'file_unshared'    => "turned off the public link to {$to}",
             'deleted'          => 'moved this task to Trash',
             'restored'         => 'restored this task from Trash',
             default            => $a['action'],

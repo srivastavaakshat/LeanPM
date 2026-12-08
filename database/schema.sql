@@ -157,8 +157,13 @@ CREATE TABLE IF NOT EXISTS attachments (
     size INT UNSIGNED NOT NULL DEFAULT 0,
     mime VARCHAR(120) NOT NULL DEFAULT 'application/octet-stream',
     created_at DATETIME NOT NULL,
+    site_entry VARCHAR(255) NULL,
+    view_token CHAR(32) NULL,
+    share_token CHAR(32) NULL,
     KEY attachments_task (task_id),
     KEY attachments_comment (comment_id),
+    UNIQUE KEY attachments_view_token (view_token),
+    UNIQUE KEY attachments_share_token (share_token),
     FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
     FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE SET NULL,
     FOREIGN KEY (user_id) REFERENCES users(id)

@@ -16,7 +16,7 @@
 - In-app notifications: `App\Services\Notifications::send($task, $userIds, $type, $commentId, $excerpt)` (types in `Notifications::TYPES`). It drops the actor and anyone who can't open the project. `Mentions::notify()` already sends `mention`; comments, assignment and Done (in `Tasks::setStatus()`) are wired. Opening a task (`TaskApiController::show`) marks its notifications read.
 - Log user-visible task changes with `Activity::log()` and add a sentence in `Activity::describe()`.
 - Descriptions go through `RichText::clean()`; comments are plain text rendered with `RichText::comment()`. Never echo user HTML anywhere else.
-- Files live in `storage/uploads/{org}/{task}/`, outside the web root, served only by `FileController`.
+- Files live in `storage/uploads/{org}/{task}/`, outside the web root, served by `FileController` (members) and, for HTML pages and zipped sites (`attachments.site_entry`, unpacked to `{stored}.site/` by `Uploads::unpackSite()`), by `SiteController` at `/h/{view_token|share_token}/{path}` — a `public` route (no session), always with `SiteController::SANDBOX` CSP.
 - Schema changes: add `database/migrations/NNN_name.sql` (MariaDB syntax) **and** fold it into `database/schema.sql`.
 - CSS: generic page classes (`.card`, `.empty-state`) and board classes (`.tcard`, `.column`) are separate; don't reuse names across them.
 - Local: `php bin/install.php --fresh --seed --owner-email=…` then `php -S localhost:8090 -t public public/router.php`. Test logins are in `storage/local-admin.txt` / `storage/local-test-member.txt` (git-ignored).

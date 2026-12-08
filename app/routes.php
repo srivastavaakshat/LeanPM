@@ -91,6 +91,9 @@ $router->get('/o/{org}/export/comments.csv', [ExportController::class, 'comments
 // Files (members of the task's organization only)
 $router->get('/files/{file}', [FileController::class, 'show']);
 $router->get('/files/{file}/view', [FileController::class, 'view']);
+// HTML pages and zipped sites, by a random key: the viewer's, or a public share link (no sign-in)
+$router->get('/h/{token}', [App\Controllers\SiteController::class, 'show'], ['public']);
+$router->get('/h/{token}/{path*}', [App\Controllers\SiteController::class, 'show'], ['public']);
 $router->get('/notes/images/{image}', [App\Controllers\NotesController::class, 'image']);
 
 // JSON API used by the board, list and task panel
@@ -105,6 +108,8 @@ $router->get('/api/tasks/{task}/docs/available', [App\Controllers\NotesControlle
 $router->post('/api/tasks/{task}/docs/link', [App\Controllers\NotesController::class, 'linkToTask'], ['api']);
 $router->post('/api/tasks/{task}/docs/{doc}/unlink', [App\Controllers\NotesController::class, 'unlinkFromTask'], ['api']);
 $router->get('/api/o/{org}/search', [App\Controllers\SearchController::class, 'tasks'], ['api']);
+$router->post('/api/files/{file}/share', [App\Controllers\SiteController::class, 'share'], ['api']);
+$router->post('/api/files/{file}/unshare', [App\Controllers\SiteController::class, 'unshare'], ['api']);
 $router->post('/api/o/{org}/tasks/bulk', [TaskApiController::class, 'bulk'], ['api']);
 $router->get('/api/o/{org}/notifications/count', [App\Controllers\NotificationController::class, 'count'], ['api']);
 $router->post('/api/o/{org}/notifications/read', [App\Controllers\NotificationController::class, 'read'], ['api']);
