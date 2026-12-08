@@ -94,7 +94,7 @@ final class Uploads
                 throw new \RuntimeException("{$name}: no web page (.html) inside, so it was kept as a zip file.");
             }
             @unlink("$dir/$stored");
-            $set = ['site_entry' => $entry, 'size' => self::folderSize("$dir/$stored.site")];
+            $set = ['site_entry' => $entry, 'size' => self::folderSize("$dir/$stored.site"), 'file_name' => preg_replace('/\.zip$/i', '', $name) ?: $name];
             DB::update('attachments', $set, 'id = ?', [$row['id']]);
             self::writeManifest("$dir/$stored.site", self::buildManifest("$dir/$stored.site"));
             $row = $set + $row;

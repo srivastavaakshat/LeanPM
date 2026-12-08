@@ -1275,3 +1275,18 @@ kbd + kbd { margin-left: 3px; }
 .hv-pages { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; opacity: .9; }
 .hv-pages select { max-width: 200px; height: 30px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .1); color: #fff; padding: 0 8px; font-size: 12.5px; }
 .hv-pages select option { color: var(--text); }
+
+/* AI / Claude prototypes (HTML pages and site folders) on a task */
+.protos { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.proto { position: relative; display: flex; align-items: center; }
+.proto-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.proto-link:hover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+.proto-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent); color: var(--lime); flex: none; }
+.proto-icon .i { width: 18px; height: 18px; }
+.proto-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.proto-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.proto-shared { color: var(--ok); font-weight: 600; }
+.proto-open { font-size: 12.5px; font-weight: 600; color: var(--accent); flex: none; padding-right: 22px; }
+.proto .file-del { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); opacity: 0; }
+.proto:hover .file-del, .proto .file-del:focus-visible { opacity: 1; }
+.proto-actions { margin-top: 2px; }

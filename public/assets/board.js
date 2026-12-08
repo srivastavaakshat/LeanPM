@@ -1294,16 +1294,26 @@
     }
     subActions.classList.add('subtask-actions');
 
-    // files
+    // files: AI / Claude prototypes (HTML pages and site folders) get their own section; everything else is Files
+    const isProto = f => f.html || f.site;
     const files = h('div', { class: 'files' });
-    t.attachments.forEach(f => files.append(fileTile(f)));
+    t.attachments.filter(f => !isProto(f)).forEach(f => files.append(fileTile(f)));
     const fileInput = h('input', { type: 'file', multiple: true, hidden: true });
     fileInput.addEventListener('change', () => uploadFiles(t.id, fileInput.files));
-    const uploadBtn = boot.can.upload ? h('div', { class: 'row-center gap-s' },
-      h('button', { type: 'button', class: 'btn btn-sm', onclick: () => fileInput.click() }, svg(ICON.clip), ' Upload files'),
-      h('button', { type: 'button', class: 'btn btn-sm', title: 'A website or Claude artifact folder: opens as a page, and you can sync changes into it later',
-        onclick: () => window.LPMSiteSync?.open({ taskId: t.id, onDone: async () => { const d = await api('GET', `/api/tasks/${t.id}`); state.detail = d.task; upsert(d.task); renderDrawer(); render(); } }) },
-        svg('<path d="M3 6a1 1 0 011-1h4l2 2h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>'), ' Upload folder')) : null;
+    const uploadBtn = boot.can.upload ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => fileInput.click() }, svg(ICON.clip), ' Upload files') : null;
+
+    const protos = t.attachments.filter(isProto);
+    const refresh = async () => { const d = await api('GET', `/api/tasks/${t.id}`); state.detail = d.task; upsert(d.task); renderDrawer(); render(); };
+    const protoInput = h('input', { type: 'file', multiple: true, hidden: true, accept: '.zip,.html,.htm' });
+    protoInput.addEventListener('change', () => uploadFiles(t.id, protoInput.files, true));
+    const protoSection = protos.length || boot.can.upload ? h('div', { class: 'section proto-section' },
+      h('h3', {}, 'AI / Claude prototypes'),
+      protos.length ? h('div', { class: 'protos' }, protos.map(protoCard)) : h('p', { class: 'muted small' }, 'Claude artifacts, prototypes and HTML pages. They open right here with their pictures and videos, you can share them with a link, and sync changes from your folder.'),
+      boot.can.upload ? h('div', { class: 'row-center gap-s' },
+        h('button', { type: 'button', class: 'btn btn-sm', title: 'Pick the prototype’s folder: it opens as a page, and you can sync changes into it later',
+          onclick: () => window.LPMSiteSync?.open({ taskId: t.id, onDone: refresh }) }, svg('<path d="M3 6a1 1 0 011-1h4l2 2h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>'), ' Upload folder'),
+        h('button', { type: 'button', class: 'btn btn-sm', title: 'A zipped prototype (unpacked and opened as a page) or a single .html file', onclick: () => protoInput.click() }, svg(ICON.clip), ' Upload zip or HTML'),
+        protoInput) : null) : null;
 
     const left = h('div', { class: 'drawer-main' },
       h('div', { class: 'task-type' }, h('span', { class: 'status-dot', style: `--sc:${st?.color}` }), t.parent ? 'Subtask' : 'Task', h('span', { class: 'muted' }, ` #${t.id}`)),
@@ -1314,9 +1324,10 @@
         t.subtasks ? h('div', { class: 'progress' }, h('span', { style: `width:${Math.round(t.subtasks_done / t.subtasks * 100)}%` })) : null,
         subs, subActions) : null,
       docsSection(t),
+      protoSection,
       h('div', { class: 'section' },
         h('h3', {}, 'Files'), files.children.length ? files : h('p', { class: 'muted small' }, boot.can.upload ? 'Drop files anywhere on this side, or upload. Up to ' + boot.maxUpload + ' MB each.' : 'No files.'),
-        uploadBtn, fileInput));
+        uploadBtn ? h('div', { class: 'row-center gap-s' }, uploadBtn) : null, fileInput));
     // Drop files anywhere on the left to add them to the task's files.
     if (boot.can.upload) window.LPMDrop?.(left, 'Drop to add to Files', list => uploadFiles(t.id, list));
 
@@ -1363,6 +1374,20 @@
     return h('div', { class: 'field-row' }, h('div', { class: 'field-label' }, label), h('div', { class: 'field-value' }, control));
   }
 
+  /** A prototype: opens in the viewer (new tab), with what it is and whether it's shared. */
+  function protoCard(f) {
+    return h('div', { class: 'proto' },
+      h('a', { href: f.url, target: '_blank', rel: 'noopener', class: 'proto-link', title: `Open ${f.name}` },
+        h('span', { class: 'proto-icon' }, svg('<path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z"/><path d="M15.5 13.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>')),
+        h('span', { class: 'proto-text' }, h('strong', {}, f.name),
+          h('span', { class: 'muted small' }, (f.site ? 'Site folder' : 'HTML page') + ' · ' + f.size, f.shared ? h('span', { class: 'proto-shared' }, ' · Shared') : null)),
+        h('span', { class: 'proto-open' }, 'Open ↗')),
+      f.can_delete ? h('button', {
+        type: 'button', class: 'icon-btn small file-del', title: 'Delete',
+        onclick: async () => { if (!confirm(`Delete ${f.name}?${f.site ? ' All its files go.' : ''}${f.shared ? ' Its share link stops working.' : ''}`)) return; const d = await api('POST', `/api/files/${f.id}/delete`); state.detail = d.task; upsert(d.task); renderDrawer(); render(); },
+      }, svg(ICON.x)) : null);
+  }
+
   function fileTile(f) {
     return h('div', { class: 'file' },
       h('a', { href: f.url, target: '_blank', rel: 'noopener', class: 'file-link' },
@@ -1375,9 +1400,10 @@
       }, svg(ICON.x)) : null);
   }
 
-  async function uploadFiles(taskId, list) {
+  async function uploadFiles(taskId, list, asSite = false) {
     if (!list || !list.length) return;
-    const unpack = await window.LPMZipChoice?.(list) ?? [];
+    // From the prototypes section every zip is a site; elsewhere, ask.
+    const unpack = asSite ? [...list].filter(f => /\.zip$/i.test(f.name)).map(f => f.name) : await window.LPMZipChoice?.(list) ?? [];
     if (unpack === null) return; // they cancelled the "website or zip?" question
     const fd = new FormData();
     fd.append('unpack', JSON.stringify(unpack));

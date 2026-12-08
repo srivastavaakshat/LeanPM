@@ -363,8 +363,8 @@
       } }, svg(ICON.x)) : null);
   }
 
-  async function upload(t, fileList, path = `/api/tasks/${t.id}/files`, extra = {}) {
-    const unpack = await window.LPMZipChoice?.(fileList) ?? [];
+  async function upload(t, fileList, path = `/api/tasks/${t.id}/files`, extra = {}, asSite = false) {
+    const unpack = asSite ? [...fileList].filter(f => /\.zip$/i.test(f.name)).map(f => f.name) : await window.LPMZipChoice?.(fileList) ?? [];
     if (unpack === null) return null; // they cancelled the "website or zip?" question
     const fd = new FormData();
     fd.append('unpack', JSON.stringify(unpack));
@@ -383,17 +383,40 @@
   }
 
   function filesSection(t) {
+    const isProto = f => f.html || f.site;
+    const plain = t.attachments.filter(f => !isProto(f));
     const input = h('input', { type: 'file', multiple: true, hidden: true, onchange: e => { toast('Uploading…'); upload(t, e.target.files); } });
     const zone = h('div', { class: 'peek-drop' },
-      t.attachments.length ? h('div', { class: 'files' }, t.attachments.map(fileTile)) : null,
+      plain.length ? h('div', { class: 'files' }, plain.map(fileTile)) : null,
       t.can.upload ? h('button', { type: 'button', class: 'peek-drop-btn', onclick: () => input.click() }, svg(ICON.clip),
-        t.attachments.length ? 'Add files' : `Drop files here or click to upload (up to ${boot.maxUpload || 25} MB each)`) : (t.attachments.length ? null : h('p', { class: 'muted small' }, 'No files.')),
-      t.can.upload && window.LPMSiteSync ? h('button', { type: 'button', class: 'peek-drop-btn peek-folder-btn', title: 'A website or Claude artifact folder: opens as a page, and you can sync changes into it later',
-        onclick: () => window.LPMSiteSync.open({ taskId: t.id, onDone: () => reload() }) }, svg('<path d="M3 6a1 1 0 011-1h4l2 2h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>'), 'Upload a folder (website)') : null,
+        plain.length ? 'Add files' : `Drop files here or click to upload (up to ${boot.maxUpload || 25} MB each)`) : (plain.length ? null : h('p', { class: 'muted small' }, 'No files.')),
       input);
     const sec = section('Files', zone);
     if (t.can.upload) window.LPMDrop?.(sec, 'Drop to add to Files', list => { toast('Uploading…'); upload(t, list); });
-    return sec;
+    return [protoSection(t), sec];
+  }
+
+  /** AI / Claude prototypes: HTML pages and site folders, opened in the viewer. */
+  function protoSection(t) {
+    const protos = t.attachments.filter(f => f.html || f.site);
+    if (!protos.length && !t.can.upload) return null;
+    const input = h('input', { type: 'file', multiple: true, hidden: true, accept: '.zip,.html,.htm', onchange: e => { toast('Uploading…'); upload(t, e.target.files, undefined, {}, true); } });
+    const card = f => h('div', { class: 'proto' },
+      h('a', { href: f.url, target: '_blank', rel: 'noopener', class: 'proto-link', title: `Open ${f.name}` },
+        h('span', { class: 'proto-icon' }, svg('<path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z"/><path d="M15.5 13.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6z"/>')),
+        h('span', { class: 'proto-text' }, h('strong', {}, f.name),
+          h('span', { class: 'muted small' }, (f.site ? 'Site folder' : 'HTML page') + ' · ' + f.size, f.shared ? h('span', { class: 'proto-shared' }, ' · Shared') : null)),
+        h('span', { class: 'proto-open' }, 'Open ↗')),
+      f.can_delete ? h('button', { type: 'button', class: 'icon-btn small file-del', title: 'Delete', onclick: async () => {
+        if (!confirm(`Delete ${f.name}?${f.site ? ' All its files go.' : ''}${f.shared ? ' Its share link stops working.' : ''}`)) return;
+        const d = await api('POST', `/api/files/${f.id}/delete`); current = d.task; draw(); onChange?.(current);
+      } }, svg(ICON.x)) : null);
+    return section('AI / Claude prototypes', h('div', { class: 'proto-zone' },
+      protos.length ? h('div', { class: 'protos' }, protos.map(card)) : h('p', { class: 'muted small' }, 'Claude artifacts, prototypes and HTML pages. They open with their pictures and videos, can be shared with a link, and sync from your folder.'),
+      t.can.upload ? h('div', { class: 'row-center gap-s proto-actions' },
+        window.LPMSiteSync ? h('button', { type: 'button', class: 'btn btn-sm', onclick: () => window.LPMSiteSync.open({ taskId: t.id, onDone: () => reload() }) },
+          svg('<path d="M3 6a1 1 0 011-1h4l2 2h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1z"/>'), ' Upload folder') : null,
+        h('button', { type: 'button', class: 'btn btn-sm', onclick: () => input.click() }, svg(ICON.clip), ' Upload zip or HTML'), input) : null));
   }
 
   function updatesSection(t, draft) {

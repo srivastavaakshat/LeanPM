@@ -219,6 +219,7 @@ A permission change takes effect on the member's next page load. The member's pr
 - Read state: opening a task anywhere marks its notifications read. U toggles read/unread on a row; **Mark all as read** (Shift+R).
 
 ### 5.9 Attachments
+- **AI / Claude prototypes** have their own section on a task (between Docs and Files, in the task panel and the quick view): HTML pages and site folders show there as cards (name, Site folder / HTML page, size, *Shared*) that open the viewer, with **Upload folder** and **Upload zip or HTML** (zips uploaded there are always unpacked). Files lists everything else.
 - **HTML pages and site folders.** Attach a single page (.html, .htm), or a whole site: a page plus its pictures, videos, CSS and scripts (a Claude artifact, an exported prototype…).
   - **Uploading a .zip asks** "Website / Claude artifact" (unpack it into a site folder and open its page) or "Just a zip file" (kept as one file, e.g. a batch of photos). Only the first is unpacked; the zip itself is then dropped so nothing is stored twice. A zip of a single folder opens that folder.
   - **Upload folder** (task panel, quick view): pick or drop a folder from the computer; it becomes a site folder on the task, no zip needed.
